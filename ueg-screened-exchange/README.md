@@ -7,19 +7,23 @@ Code and data for two papers by F. Imoto.
 
 ## Revised spin paper (December 2026)
 
-For the revised results, see **Section 6 of the README inside [the archive](data/BX14974_numerical_data.tar.gz)**. For extraction, restoration and figure generation, follow the [commands below](#extract-and-restore-the-numerical-data). The paths in this table are relative to the extracted `BX14974_numerical_data/` directory. All listed results can be read before running `restore.py`. The [original submission](#spin-paper-original-submission) has different figure and table numbers.
+For the revised results, see **Section 6 of the README inside [the archive](data/BX14974_numerical_data.tar.gz)**. For extraction, restoration and figure generation, follow the [commands below](#extract-and-restore-the-numerical-data). The paths in this table are relative to the extracted `BX14974_numerical_data/` directory. You can read all the results in this table before running `restore.py`. The [original submission](#spin-paper-original-submission) has different figure and table numbers.
 
 | Result in the revision | File or directory inside the archive |
 |---|---|
 | Deterministic quadrature (Sec. V A, Fig. 4, SM Secs. S3 and S9) | `additions/low_density_quadrature/order80.txt` gives the energies in column `E_mRy`, including the rows for 5000 and 200000. |
 | Convergence at six densities, including 20000 (SM Sec. S9) | `additions/six_density/verified/six_density_audit.csv` |
+| Third term at $r_s=10^7$ (Secs. V A and VII, SM Sec. S9) | In `additions/map_checks/results/low_density_mRy.csv`, select `m=25` and `R=128`. For `map2`, `direct_SE` divided by `SE` gives the 24-fold reduction in standard error. Columns `z_two` and `z_three` compare the energy with the two- and three-term sums. |
 | Direct high-density energies (Table II and Fig. 5) | `additions/hd_precision/reports/production/energies.csv` with `scale=2`, `power=25`, `R=256`. Use `scale=4` for the independent check. |
 | Final fits and all four covariance matrices (SM Table SVI) | `additions/hd_precision/verified/` contains `fits_final_Ry.csv` and `cov_map{2,4}_{seven,nine}_Ry2.csv`. |
 | 16 independent pairs of nine-point fits (Sec. V B, SM Sec. S10) | `additions/r14_replication/tables/contrasts.csv` gives the individual comparisons. In `additions/r14_replication/tables/summary.csv`, use contrast `B-A` and model `three`. |
-| Coefficient quadrature (SM Secs. S8 and S10) | `analysis/finite_part_convergence.json` and `analysis/check_finite_part.py` |
+| BRM comparison (Table III) | `analysis/current/BRM_Table_III.csv` gives the BRM and direct energies, their difference (BRM minus direct) and the source of each direct estimate. |
+| Crossings of homogeneous spin states (Sec. VI C, SM Sec. S11) | In `analysis/tables/numerical_summary.json`, select `endpoint_crossings`. The total energy crosses at $r_s=455.98$ and the kite contribution alone at $461.36$. |
+| Coefficient quadrature (SM Sec. S8) | `analysis/finite_part_convergence.json` and `analysis/check_finite_part.py` |
+| Interpolation coefficients (Eq. 63, SM Table SVIII) | In `models/compact6/coefficients.json`, exponentiate the first four entries of `p` to obtain $q_2,q_4,q_5,q_8$. The last entry is $p_4$ and `b` is $b_{\rm s}$. |
 | Interpolation at 38 points excluded from the fit (Sec. VI D, Table V, SM Sec. S12) | `additions/map_checks/results/validation_mRy.csv`. Compare `compact` (Eq. 63) and `brm` with `map2_E` or `map4_E`. |
 
-**Which fits to use.** In `analysis/current/final_energies_mRy.csv`, select campaign `hd_precision` for the final high-density fits. The `hd_kit` rows and the covariance files in `additions/map_checks/results/` describe the preliminary fits during revision. For nine points at $s=2$, the standard error of $c_{\rm hd}$ is 0.00208 mRy in the final fit and 0.00591 mRy in the preliminary fit. The 16 pairs test sensitivity to sample size. Table SVI reports the individual fits to the final data.
+**High-density fits.** In `analysis/current/final_energies_mRy.csv`, select campaign `hd_precision` for the final high-density fits. The `hd_kit` rows and the covariance files in `additions/map_checks/results/` describe the preliminary fits during revision. The high-density fits in `analysis/tables/numerical_summary.json` also predate the final estimates in SM Table SVI. For nine points at $s=2$, the standard error of $c_{\rm hd}$ is 0.00208 mRy in the final fit and 0.00591 mRy in the preliminary fit. The 16 pairs test sensitivity to sample size. Table SVI reports the individual fits to the final data.
 
 ### Extract and restore the numerical data
 
@@ -54,6 +58,8 @@ cd ../BX14974_full
 
 The script verifies all 88,170 restored files, including `SHA256SUMS`. Follow Section 1 of the restored README for the Python environment and Section 6 for calculations. To rebuild Figs. 4 and 5 and SM Figs. S1–S4, run `python3 -B analysis/current/rebuild_figures.py . ../figures` from **the restored directory** with NumPy, SciPy and Matplotlib installed. The extraction step skips macOS metadata files such as `._*.json`. If an unpacking tool leaves them in the compact directory, the plotting script can read them as input. Restoration excludes these files as well.
 
+For the uniform response in Sec. VI C and SM Sec. S13, use the restored tree. Under `results/corrected_ring/`, runs `hpc_35_ring_transition`, `hpc_36_ring_spin_curvature` and `hpc_37_ring_density_curvature` cover the polarization energies, the spin curvature and the density curvature, respectively. Each run contains `analysis/corrected_ring_report.json`. SM Table SXI reports $K_e$ in mRy per electron. Multiply by the electron density $n$ to obtain the contribution to the inverse compressibility.
+
 <details>
 <summary>Check the reported standard errors, inputs to the power calculation and interpolation errors</summary>
 
@@ -87,7 +93,7 @@ The RMS errors in mRy per electron are 0.06297 and 0.69713 for the six-parameter
 </details>
 
 <details>
-<summary>Check the quadrature for the single logarithm (SM Secs. S8 and S10)</summary>
+<summary>Check the quadrature for the single logarithm (SM Sec. S8)</summary>
 
 In `analysis/finite_part_convergence.json`, select `c1` and polarization key `"0"` within each entry of `orders`. The two comparisons for $c_1(0)$ use different controls.
 
@@ -96,14 +102,14 @@ In `analysis/finite_part_convergence.json`, select `c1` and polarization key `"0
 | Integration of the angular finite part at fixed order 240 | `original_c1` and `new_c1` at order 240. The second evaluation integrates over $c_k$ analytically. | $2.53\times10^{-12}$ |
 | Gauss–Legendre order in the frequency integral | `original_c1` at orders 160 and 240 | $2.29\times10^{-11}$ |
 
-The first row is the check quoted in SM Sec. S10. Run `python3 -B analysis/check_finite_part.py ../finite_part_check` in the numerical environment of the archive to repeat both comparisons.
+The first row is the check reported in SM Sec. S8 under *High-density coefficients for the unpolarized gas*. The second row isolates the change in frequency quadrature order. Run `python3 -B analysis/check_finite_part.py ../finite_part_check` in the numerical environment of the archive to repeat both comparisons.
 
 </details>
 
 <details>
 <summary>Why the frequency integral preserves the high-density logarithms (Sec. IV and SM Sec. S8)</summary>
 
-Equation (52) is an expansion at fixed $z=\nu/q$. To use it in Eq. (51), let $X_0=A(z)\log(1/q)+B(z)$. For the unpolarized gas the estimate needed is
+Equation (52) is an expansion at fixed $z=\nu/q$. To use it in Eq. (51), let $Q=q_{\rm TF}$ and $X_0=A(z)\log(1/q)+B(z)$. For the unpolarized gas the estimate needed is
 
 ```math
 \|X(q,qz)-X_0\|_{L^1(dz)}=O(q\log(e/q)).
