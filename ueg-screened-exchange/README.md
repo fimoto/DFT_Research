@@ -1,15 +1,146 @@
 # ueg-screened-exchange
 
-Code and data for two papers by F. Imoto. Directory names refer to the papers by content:
+Code and data for two papers by F. Imoto.
 
-* **spin paper** (`spin/`, `plot_data/spin/`, `REPRODUCE_SPIN.md`): *Low- and high-density asymptotics of RPA-screened second-order exchange in the spin-polarized uniform electron gas* (submitted);
-* **Mellin-pole paper** (`mpp_checks/`, `mpp_review/`, `mpp_figures/`, and the checks in `kernels_checks/` listed in its table below): *Revisiting the $r_s$ expansion of the uniform electron gas in $d$ dimensions: $\log r_s$ terms from coincident Mellin poles* (submitted), manuscript version v4.21.
+* **Spin paper.** *Low- and high-density asymptotics of RPA-screened second-order exchange in the spin-polarized uniform electron gas*. The [numerical archive](data/BX14974_numerical_data.tar.gz) accompanies the December 2026 revision. The directories `spin/` and `plot_data/spin/` and the guide `REPRODUCE_SPIN.md` document earlier calculations.
+* **Mellin-pole paper.** *Revisiting the $r_s$ expansion of the uniform electron gas in $d$ dimensions: $\log r_s$ terms from coincident Mellin poles* (submitted), manuscript version v4.21. See `mpp_checks/`, `mpp_review/`, `mpp_figures/` and the checks in `kernels_checks/` listed in the Mellin-pole table below.
 
-`kernels_checks/`, `kernels_review/` and `plot_data/kernels/` were written for an earlier manuscript on spectral kernels and Feynman-diagram weights. That manuscript was not published. Its material was revised into the Mellin-pole paper, which uses some of these checks (SI Sec. S19). The rest is kept as a record and is listed in the section on the earlier manuscript below.
+## Revised spin paper (December 2026)
 
-Every number, table and figure of these two papers and their supplementary material can be regenerated from this repository, either from stored raw data or by recomputation.
+For the revised results, see **Section 6 of the README inside [the archive](data/BX14974_numerical_data.tar.gz)**. For extraction, restoration and figure generation, follow the [commands below](#extract-and-restore-the-numerical-data). The paths in this table are relative to the extracted `BX14974_numerical_data/` directory. All listed results can be read before running `restore.py`. The [original submission](#spin-paper-original-submission) has different figure and table numbers.
 
-## Quick start
+| Result in the revision | File or directory inside the archive |
+|---|---|
+| Deterministic quadrature (Sec. V A, Fig. 4, SM Secs. S3 and S9) | `additions/low_density_quadrature/order80.txt` gives the energies in column `E_mRy`, including the rows for 5000 and 200000. |
+| Convergence at six densities, including 20000 (SM Sec. S9) | `additions/six_density/verified/six_density_audit.csv` |
+| Direct high-density energies (Table II and Fig. 5) | `additions/hd_precision/reports/production/energies.csv` with `scale=2`, `power=25`, `R=256`. Use `scale=4` for the independent check. |
+| Final fits and all four covariance matrices (SM Table SVI) | `additions/hd_precision/verified/` contains `fits_final_Ry.csv` and `cov_map{2,4}_{seven,nine}_Ry2.csv`. |
+| 16 independent pairs of nine-point fits (Sec. V B, SM Sec. S10) | `additions/r14_replication/tables/contrasts.csv` gives the individual comparisons. In `additions/r14_replication/tables/summary.csv`, use contrast `B-A` and model `three`. |
+| Coefficient quadrature (SM Secs. S8 and S10) | `analysis/finite_part_convergence.json` and `analysis/check_finite_part.py` |
+| Interpolation at 38 points excluded from the fit (Sec. VI D, Table V, SM Sec. S12) | `additions/map_checks/results/validation_mRy.csv`. Compare `compact` (Eq. 63) and `brm` with `map2_E` or `map4_E`. |
+
+**Which fits to use.** In `analysis/current/final_energies_mRy.csv`, select campaign `hd_precision` for the final high-density fits. The `hd_kit` rows and the covariance files in `additions/map_checks/results/` describe the preliminary fits during revision. For nine points at $s=2$, the standard error of $c_{\rm hd}$ is 0.00208 mRy in the final fit and 0.00591 mRy in the preliminary fit. The 16 pairs test sensitivity to sample size. Table SVI reports the individual fits to the final data.
+
+### Extract and restore the numerical data
+
+Start in `ueg-screened-exchange/`. The commands below check the [archive digest](#integrity) and extract the data to a new directory. They require Python 3.9 or later with `lzma`. Allow about 500 MiB for the restored tree in addition to the extracted archive.
+
+```sh
+python3 - <<'PY'
+from hashlib import sha256
+from pathlib import Path
+import tarfile
+
+src = Path("data/BX14974_numerical_data.tar.gz")
+expected = "2cbe09a2bb65398cd1f4f19ba552f7ec570dff3d2e802c8b9804cba55ff5d0cb"
+if sha256(src.read_bytes()).hexdigest() != expected:
+    raise SystemExit("Archive checksum mismatch")
+dest = Path("../BX14974_check")
+dest.mkdir()
+with tarfile.open(src, "r:gz") as archive:
+    members = (m for m in archive if not Path(m.name).name.startswith("._"))
+    options = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
+    archive.extractall(dest, members=members, **options)
+PY
+cd ../BX14974_check/BX14974_numerical_data
+```
+
+At this point the results in the table above are available. For the full set of individual samples, **supply an unused output path**. With the distributed directory name, the default destination in the compact README is the directory you just extracted. Use these two lines in place of its initial restoration example.
+
+```sh
+python3 -B restore.py ../BX14974_full
+cd ../BX14974_full
+```
+
+The script verifies all 88,170 restored files, including `SHA256SUMS`. Follow Section 1 of the restored README for the Python environment and Section 6 for calculations. To rebuild Figs. 4 and 5 and SM Figs. S1–S4, run `python3 -B analysis/current/rebuild_figures.py . ../figures` from **the restored directory** with NumPy, SciPy and Matplotlib installed. The extraction step skips macOS metadata files such as `._*.json`. If an unpacking tool leaves them in the compact directory, the plotting script can read them as input. Restoration excludes these files as well.
+
+<details>
+<summary>Check the reported standard errors, inputs to the power calculation and interpolation errors</summary>
+
+Run the following from either the compact or the restored directory. The covariance matrices use Ry² in the order $(c_{\rm hd},c_1,c_2)$. The standard error in mRy is $10^3\sqrt{C_{11}}$. For the two-sided test in SM Sec. S10, use the analytic coefficient under the alternative. Dividing its magnitude by the unrounded standard error gives $\delta \simeq 413$ and $289$ at $s=2$ and 4. The observed ratios 439.9 and 307.8 in SM Sec. S10 use the magnitudes of the fitted coefficients in the numerator.
+
+```sh
+python3 -B - <<'PY'
+import csv
+import math
+from pathlib import Path
+
+root = Path("additions")
+with (root / "map_checks/results/validation_mRy.csv").open(newline="") as f:
+    rows = list(csv.DictReader(f))
+assert len(rows) == 38
+for s in (2, 4):
+    path = root / f"hd_precision/verified/cov_map{s}_nine_Ry2.csv"
+    with path.open(newline="") as f:
+        c11 = float(next(csv.DictReader(f))["chd"])
+    se = 1000 * math.sqrt(c11)
+    print(f"s={s}  SE={se:.5f} mRy  delta={0.859445719 / se:.1f}")
+    for model in ("compact", "brm"):
+        residuals = [float(r[model]) - float(r[f"map{s}_E"]) for r in rows]
+        rms = math.sqrt(sum(x*x for x in residuals) / len(rows))
+        print(f"  {model}  RMS={rms:.5f} mRy")
+PY
+```
+
+The RMS errors in mRy per electron are 0.06297 and 0.69713 for the six-parameter formula and BRM at $s=2$, and 0.06199 and 0.69593 at $s=4$.
+
+</details>
+
+<details>
+<summary>Check the quadrature for the single logarithm (SM Secs. S8 and S10)</summary>
+
+In `analysis/finite_part_convergence.json`, select `c1` and polarization key `"0"` within each entry of `orders`. The two comparisons for $c_1(0)$ use different controls.
+
+| Quantity varied | Entries compared | Absolute difference (Ry) |
+|---|---|---:|
+| Integration of the angular finite part at fixed order 240 | `original_c1` and `new_c1` at order 240. The second evaluation integrates over $c_k$ analytically. | $2.53\times10^{-12}$ |
+| Gauss–Legendre order in the frequency integral | `original_c1` at orders 160 and 240 | $2.29\times10^{-11}$ |
+
+The first row is the check quoted in SM Sec. S10. Run `python3 -B analysis/check_finite_part.py ../finite_part_check` in the numerical environment of the archive to repeat both comparisons.
+
+</details>
+
+<details>
+<summary>Why the frequency integral preserves the high-density logarithms (Sec. IV and SM Sec. S8)</summary>
+
+Equation (52) is an expansion at fixed $z=\nu/q$. To use it in Eq. (51), let $X_0=A(z)\log(1/q)+B(z)$. For the unpolarized gas the estimate needed is
+
+```math
+\|X(q,qz)-X_0\|_{L^1(dz)}=O(q\log(e/q)).
+```
+
+For $0<q<1/2$ write $\mathbf p+\mathbf q/2=t\mathbf n$ with $\mathbf n$ a unit vector and $c=\mathbf n\cdot\hat{\mathbf q}$. The shell in Eq. (9) has the exact parametrization
+
+```math
+t=\sqrt{1-q^2(1-c^2)/4}+q|c|u,\qquad -1/2\le u\le 1/2.
+```
+
+Use primed variables and $v$ for the second shell. Put $D=|\mathbf n-\mathbf n'|$ and $b_q=q|c|\,|u-v|$. Since $|c-c'|\le D$, the squared distance between the two momenta is $(D^2+b_q^2)[1+O(q)]$. Each radial factor in Eq. (10) equals $f_z(c)=c/(iz-c)$ up to $O(q)\min(1,1/z)$. Integrating the approximate inverse squared distance over the second solid angle gives $\pi\log(1+4/b_q^2)$ for $b_q>0$. The logarithmic singularities in $c$ and $u-v$ are integrable. The error in these replacements thus obeys the stated bound.
+
+Split $f_z(c')$ into $f_z(c)$ and a difference. The diagonal term gives the logarithm and the diagonal part of $B$ in Eq. (S23), since the mean of $-\log|u-v|$ is $3/2$. For the difference, use $|f_z(c')-f_z(c)|\le\min(2,D/z)$ to obtain
+
+```math
+\int_0^\infty |f_z(c)[f_z(c')-f_z(c)]|\,dz\le C D\log(2e/D).
+```
+
+Setting $b_q=0$ in this term costs at most $C\int_0^2 q^2\log(2e/D)\,dD/(D^2+q^2)=O(q\log(e/q))$. Equation (S22) then gives the rest of $B$. The same bounds give $A,B\in L^1(dz)$.
+
+The shell average of $t^3c^2/(z^2+t^2c^2)$ gives $\mathcal L(q,qz)=h(z)[1+O(q)]$ uniformly. After division of Eq. (51) by $4\pi A_0 Q^2$, the derivative bound $|R'|\le 2/3$ limits the error from replacing $(X,\mathcal L)$ by $(X_0,h)$ to $C\log(e/q)$ per unit $dq$ at small $q$. The difference has a limit at each fixed $q>0$. Dominated convergence and the large-momentum bound in SM Sec. S6 give a constant plus $o(1)$.
+
+For $q<q_0$ with $q_0$ fixed and small, put $x=Q^2h/q^2$ and $\ell=\log(1/Q)$. For each fixed $z$, the small-momentum integral becomes
+
+```math
+\frac{h}{2\pi}\int_{Q^2h/q_0^2}^\infty \frac{R(x)-1}{x^2}
+\left[A\left(\ell+\tfrac12\log(x/h)\right)+B\right]dx .
+```
+
+The term $-2/(3x)$ on $0<x<1$ yields $-a\ell^2/(3\pi)+(J-2b)\ell/(3\pi)$ after frequency integration, up to a constant. The remaining kernel has a finite logarithmic moment and integral $-2/9$ by Eq. (S24). This gives the additional $-a\ell/(9\pi)$ from $q\sim Q$ in Eq. (53). At fixed polarization the same bounds apply in each occupied spin channel with $h$ replaced by $g_\sigma$ as in SM Sec. S8. The constants can depend on polarization.
+
+</details>
+
+## Spin paper (original submission)
+
+The following commands and table refer to the original submission. Run these commands from `ueg-screened-exchange/`. For the December revision, use the archive above.
 
 ```bash
 python3.12 -m venv .venv && . .venv/bin/activate
@@ -20,9 +151,9 @@ python spin/analytic_audit.py                # exact checks of the analytic resu
 python validation/analyze_validation.py      # SM S8-S11 summary from the stored replicates
 ```
 
-The production records were written with Python 3.12.14, NumPy 2.3.5 and SciPy 1.17.0. `production/verify.py` and `production/compute.py` refuse other interpreter versions before writing results. Run scripts from the repository root (the `validation/` scripts change to it themselves).
+The production records were written with Python 3.12.14, NumPy 2.3.5 and SciPy 1.17.0. `production/verify.py` and `production/compute.py` refuse other interpreter versions before writing results. The scripts in `validation/` set the working directory themselves.
 
-## Spin paper: where each result comes from
+### Files for the original submission
 
 | Manuscript item | Code | Data |
 |---|---|---|
@@ -35,14 +166,14 @@ The production records were written with Python 3.12.14, NumPy 2.3.5 and SciPy 1
 | SM S7 (third implementation) | `independent_audit/grid/`, `validation/run_s7_converged.py` | `validation/results/s7_converged.json` |
 | Table IV column B and SM Sec. S10 (Tables SVIII–SIX): Estimator B interpolation residuals on the converged grid | `validation/run_residual_grid.py`, `run_residual_grid_ext.py`, `analyze_residual_ext.py` | `validation/results/residual_grid_rs10.json`, `residual_grid_ext.json` |
 | Sec. V C and SM Sec. S22 (Table SXXI): momentum-cutoff test of the difference from the published values | `validation/run_cutoff_scan.py`, `analyze_cutoff_scan.py` | `validation/results/cutoff_scan.json`, `cutoff_scan_summary.json` |
-| SM S8–S11, seed check in Sec. V A | `validation/` (see `validation/README.md`) | `validation/results/` |
+| SM S8–S11, seed check in Sec. V A | `validation/` | `validation/results/` |
 | Fig. 6 and Table II, high-density expansion, Secs. IV and V B, SM Sec. S19 and Tables SXVII–SXIX: $c_{\rm hd}(\zeta)$, $c_1(\zeta)$, direct evaluations at $r_s=10^{-3}$–$10^{-1}$ | `validation/high_density/hd_coefficients.py`, `run_direct_high_density.py`, `fit_high_density.py`, `make_fig_high_density.py` | `validation/high_density/results/` |
 
-Figures 1 and 3 are diagrams drawn in the manuscript source. `REPRODUCE_SPIN.md` gives step-by-step commands for the production tables and figures.
+Figures 1 and 3 are diagrams drawn in the manuscript source. The figure numbering in `REPRODUCE_SPIN.md` reflects an earlier draft.
 
-## Earlier kernels manuscript (not published): material kept as a record
+## Earlier kernels manuscript (unpublished)
 
-Figure and section numbers in this table refer to that manuscript and its Supplementary Material (SM).
+`kernels_checks/`, `kernels_review/` and `plot_data/kernels/` document an earlier manuscript on spectral kernels and Feynman-diagram weights. Some checks also appear in the Mellin-pole paper (SI Sec. S19). The figure and section numbers in this table refer to the earlier manuscript and its Supplementary Material (SM).
 
 | Item | Code | Data |
 |---|---|---|
@@ -58,7 +189,7 @@ Figure and section numbers in this table refer to that manuscript and its Supple
 
 Run times on one core: `bash kernels_checks/run_all.sh` about 10 s (it rewrites the stored records byte for byte, apart from `environment.json`, which records the local package versions); the reviewer notebook about 7 min (`python -m pip install -r kernels_review/requirements.txt`, then `python kernels_review/execute_notebook.py kernels_review/kernels_reviewer_verification.ipynb rerun.ipynb`, 388 checks); `scripts/build_phi_grid_corrected.py` a few seconds; the point checks of the $\Phi$ grid several minutes each; the Monte Carlo sampling of the grids hours.
 
-## Mellin-pole paper: where each result comes from
+## Mellin-pole paper (v4.21)
 
 Equation, table and section numbers refer to manuscript version v4.21 (main text Eqs. (1)–(59), Supporting Information (SI) Eqs. (S1)–(S104)). `mpp_checks/README.md` lists every reproduced number with its script, and each script stores its checks in `mpp_checks/results/`.
 
@@ -81,15 +212,19 @@ Equation, table and section numbers refer to manuscript version v4.21 (main text
 
 Run times on one core: `python mpp_checks/run_all.py` about 1.5 h (`--quick` about 3 min); the Wolfram notebook a few minutes.
 
-The data behind every plotted curve of the spin paper and of the earlier kernels manuscript are in `plot_data/spin/` and `plot_data/kernels/`. `LIMITATIONS.md` states what each numerical check does and does not establish, including the sampling of the $\Phi$ grid.
+The directories `plot_data/spin/` and `plot_data/kernels/` contain plot data for the original spin submission and the earlier kernels manuscript, respectively.
 
 ## Integrity
 
-`release_manifest.json` holds the SHA-256 hash of every file in the GitHub release (the files admitted by `.gitignore`):
+The SHA-256 digest of `data/BX14974_numerical_data.tar.gz` is
 
-```bash
-python production/verify.py --manifest
+```text
+2cbe09a2bb65398cd1f4f19ba552f7ec570dff3d2e802c8b9804cba55ff5d0cb
 ```
+
+The archive has its own checksums. After restoration, the SHA-256 digest of `BX14974_full/SHA256SUMS` is `0b08a4dc1947bdff9eae69aba12cfc6e86e469c1228761d8ebf745b192b8894f`. The restoration script checks this digest automatically.
+
+The older `release_manifest.json` omits the revised archive and lists files absent from this checkout. Its repository-wide check cannot verify this distribution. Use the archive digest and the checks in `restore.py` for the revised spin paper.
 
 ## Layout
 
@@ -98,10 +233,10 @@ src/ueg_exchange/    core library (Lindhard function, kernels, constants)
 production/          Estimator A (direct integration), verification, raw records
 external/            integrand of the representation used by production/
 spin/                spin-paper analytic checks and Estimator B (imaginary-axis quadrature)
-independent_audit/   third, separately written implementation (SM S7)
-validation/          spin-dependent and convergence checks (SM S7-S11)
+independent_audit/   third, separately written implementation (original spin SM S7)
+validation/          spin-dependent and convergence checks (original spin SM S7-S11)
 scripts/             analytic checks, grid generation for Phi and X_c, diagnostics
-figs/, plot_data/    figure scripts and the data behind every plotted curve
+figs/, plot_data/    figure scripts and plot data for earlier calculations
 kernels_checks/      checks written for the earlier kernels manuscript, partly used by the Mellin-pole paper
 kernels_review/      reviewer notebook and Mathematica checks of the earlier kernels manuscript
 mpp_checks/          Mellin-pole paper: numerical checks, figure data
@@ -109,6 +244,5 @@ mpp_review/          Mellin-pole paper: Wolfram Language notebook of the closed 
 mpp_figures/         Mellin-pole paper: scripts of the main-text figures and the PDF files
 pysecdec_check/      external check of two coefficient integrals
 tests/               unit and contract tests
-data/                input and reference tables
+data/                input and reference tables, and the archive of the revised spin paper
 ```
-
